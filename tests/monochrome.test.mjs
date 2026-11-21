@@ -16,3 +16,9 @@ test('the wave viewport and controls have rounded corners', () => {
   assert.match(css, /\.signal\{[^}]*border-radius:[^;}]*/);
   assert.match(css, /button,select\{[^}]*border-radius:[^;}]*/);
 });
+
+test('the page offers file export without claiming recordings cannot leave the browser', () => {
+  const html = read('index.html');
+  assert.match(html, /id="download"[^>]*>파일 저장</);
+  assert.doesNotMatch(html, /이 브라우저에만 남아요|이 기기에만 저장합니다/);
+});
