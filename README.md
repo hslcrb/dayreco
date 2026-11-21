@@ -21,4 +21,8 @@ HTTPS나 localhost에서 동작합니다. 대화 상대와 주최 측의 녹음 
 
 ## 개발
 
-`node --test tests/*.test.mjs` 또는 `python -m http.server --directory site 8080`. 빌드·런타임 의존성 없이 `site/`만 정적 호스팅합니다. 문제가 생기면 OS/브라우저 버전과 재현 단계만 이슈에 남기고 개인 녹음 파일은 첨부하지 마세요.
+앱 소스는 `src/*.mts`의 엄격한 TypeScript입니다. Node.js 24 이상에서 `npm ci`, `npm run build`, `npm run check`를 순서대로 실행하세요. 만든 정적 웹은 `python -m http.server --directory site 8080`으로 확인할 수 있습니다.
+
+`site/js/app.mjs`는 수정하지 않는 빌드 산출물입니다. Cloudflare Pages는 `main`의 `site/`만 배포하므로, 소스를 바꾼 커밋에는 다시 만든 번들도 함께 넣습니다. 운영 서버나 런타임 패키지, GitHub Actions가 필요 없습니다. [성능 측정과 재현 방법](docs/DEVELOPMENT.ko.md#typescript-전환과-렌더링-최적화)
+
+문제가 생기면 OS/브라우저 버전과 재현 단계만 이슈에 남기고 개인 녹음 파일은 첨부하지 마세요.
