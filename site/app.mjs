@@ -1,11 +1,16 @@
 import { createWave } from './wave.mjs?v=wave2';
-import { openRecordings, write, getChunk, listRecordings } from './storage.mjs';
+import { openRecordings, write, getChunk, listRecordings, writeCaption, getCaption, countCaptions } from './storage.mjs?v=capture3';
+import { localEngine, localOptions, startCaptions } from './captions.mjs';
+import { captionLine, createMirror } from './checkpoint.mjs';
 import { SLICE_MS, MAX_PENDING_BYTES, MAX_PENDING_CHUNKS, MAX_BLOB_EXPORT, FORMAT_OPTIONS, extension, timecode, byteLabel } from './format.mjs';
 
 const byId=id=>document.getElementById(id);
-const $=Object.fromEntries(['message','timer','wave','state','amount','record','record-label','pause','download','files','saved'].map(id=>[id,byId(id)]));
+const $=Object.fromEntries(['message','timer','wave','state','amount','record','record-label','pause','download','files','saved','caption','speech','folder','setup-note','text-download'].map(id=>[id,byId(id)]));
 const animate=createWave($.wave);
 let db,active=null,selected=null,library=[],exporting=false,tick=0,objectUrl=null;
+let folder=null, captionCount=0, captionTimer=0, speechStatus='checking', preparing=false;
+const Speech=localEngine();
+const note=text=>{$['setup-note'].textContent=text;};
 const dateLabel=new Intl.DateTimeFormat('ko-KR',{dateStyle:'short',timeStyle:'short'});
 const phaseLabel={starting:'준비 중', idle:'대기 중', opening:'권한 요청', recording:'녹음 중', paused:'일시 정지', saving:'저장 중', ready:'녹음 완료', failed:'확인 필요'};
 function duration(run){
@@ -23,6 +28,10 @@ function ui(next,message){
   $['record-label'].textContent=live?'녹음 끝내기':'녹음 시작';
   $.record.disabled=!db||exporting||['starting','opening','saving'].includes(next);
   $.pause.hidden=!live;
+  $.folder.disabled=!!active||exporting||next==='opening';
+  $.speech.disabled=!!active||preparing||next==='opening';
+  $['text-download'].hidden=!selected||!!active||!captionCount;
+  $['text-download'].disabled=exporting;
   $.pause.textContent=next==='paused'?'다시 녹음':'일시 정지';
   $.download.hidden=!selected||!!active;
   $.download.disabled=exporting;
@@ -41,12 +50,14 @@ async function refresh(id){
   });
   $.saved.replaceChildren(...options);
   if(selected)$.saved.value=selected.id;
+  captionCount=selected?await countCaptions(db,selected.id):0;
 }
 function release(run){for(const track of run.stream.getTracks())track.stop();}
 function freezeClock(run){run.seconds=duration(run);run.clock=null;}
 function end(run,userMessage='녹음을 정리하고 있어요…'){
   if(active!==run||run.stopping)return;
   run.stopping=true;
+  showCaption('');
   freezeClock(run);clearInterval(tick);
   ui('saving',userMessage);
   if(run.recorder.state!=='inactive'){
@@ -55,8 +66,14 @@ function end(run,userMessage='녹음을 정리하고 있어요…'){
 }
 async function finalize(run){
   if(active!==run||run.finished)return;
-  run.finished=true;freezeClock(run);clearInterval(tick);release(run);
-  await run.queue;
+  run.finished=true;freezeClock(run);clearInterval(tick);
+  await run.speech?.close();
+  release(run);
+  await Promise.all([run.queue,run.textQueue,run.mirrorReady]);
+  if(run.mirror&&!run.mirrorFailed) {
+    try{await run.mirror.finish(run.saved.count,run.textCount,!run.failed);}
+    catch{mirrorError(run);}
+  }
   try{
     const final={...run.saved,seconds:run.failed?run.saved.seconds:run.seconds,complete:!run.failed};
     if(final.count)await write(db,final);
@@ -81,6 +98,7 @@ function enqueue(run,blob){
     const updated={...run.saved,bytes:run.saved.bytes+blob.size,count:run.saved.count+1,seconds};
     await write(db,updated,blob);
     run.saved=updated;
+    scheduleMirror(run);
     $.amount.textContent=byteLabel(updated.bytes);
   }).catch(()=>{
     run.failed=run.writeFailed=true;end(run,'기기 저장 공간을 확인하고 있어요…');
@@ -98,7 +116,11 @@ async function start(){
     const mimeType=FORMAT_OPTIONS.find(type=>MediaRecorder.isTypeSupported(type));
     const recorder=new MediaRecorder(stream,{...(mimeType?{mimeType}:{}),audioBitsPerSecond:64000});
     const saved={id:crypto.randomUUID(),started:Date.now(),seconds:0,mime:recorder.mimeType||mimeType||'audio/webm',bytes:0,count:0,complete:false};
-    const run={saved,recorder,stream,queue:Promise.resolve(),pendingBytes:0,pendingCount:0,clock:null,seconds:0,failed:false,writeFailed:false,stopping:false,finished:false};
+    const run={saved,recorder,stream,queue:Promise.resolve(),textQueue:Promise.resolve(),textCount:0,textPending:0,pendingBytes:0,pendingCount:0,clock:null,seconds:0,failed:false,writeFailed:false,stopping:false,finished:false};
+    if(folder) run.mirrorReady=createMirror(folder,saved,{
+      audio:async i=>(await getChunk(db,saved.id,i))?.blob,
+      caption:i=>getCaption(db,saved.id,i)
+    }).then(mirror=>{run.mirror=mirror;scheduleMirror(run);},()=>mirrorError(run));
     recorder.ondataavailable=event=>enqueue(run,event.data);
     recorder.onstop=()=>{if(!run.stopping)end(run);else void finalize(run);};
     recorder.onerror=()=>{run.failed=true;end(run);};
@@ -106,6 +128,12 @@ async function start(){
     recorder.start(SLICE_MS);
     active=run;run.clock=performance.now();clearInterval(tick);tick=setInterval(updateClock,400);
     ui('recording','녹음 중입니다…');
+    if(Speech&&speechStatus==='available'){
+      try{
+        run.speech=startCaptions(Speech,stream.getAudioTracks()[0],{result:value=>captureText(run,value),status:note});
+        run.speech.resume();
+      }catch{note('실시간 전사를 시작할 수 없어요. 녹음은 계속돼요.');}
+    }
   }catch(error){
     stream?.getTracks().forEach(track=>track.stop());
     const message=error?.name==='NotAllowedError'?'마이크 권한이 꺼져 있어요. 주소창에서 권한을 허용해 주세요.':error?.name==='NotFoundError'?'연결된 마이크가 없어요.':'마이크를 열 수 없어요. 연결이나 다른 앱 사용 여부를 확인해 주세요.';
@@ -143,18 +171,129 @@ async function saveFile(){
   }catch(error){
     try{await stream?.abort();}catch{}
     ui(error?.name==='AbortError'?'ready':'failed',error?.name==='AbortError'?'파일 저장을 취소했어요. 녹음은 그대로 남아 있어요.':'파일을 내보내지 못했어요. 녹음은 기기에 남아 있어요.');
-  }finally{exporting=false;$.download.disabled=false;$.record.disabled=!db;$.saved.disabled=false;}
+  }finally{unlockExports();}
 }
+function showCaption(text,interim=false){
+  clearTimeout(captionTimer);
+  $.caption.textContent=text;
+  $.caption.toggleAttribute('data-interim',interim);
+  if(text) captionTimer=setTimeout(()=>{$.caption.textContent='';},interim?4200:4700);
+}
+function mirrorError(run){
+  if(run.mirrorFailed)return;
+  run.mirrorFailed=true;
+  note('폴더에 자동 저장하지 못했어요. 이전 녹음에서 파일로 저장할 수 있어요.');
+}
+function scheduleMirror(run){
+  if(!run.mirror||run.mirrorFailed)return;
+  const job=run.mirror.update(run.saved.count,run.textCount);
+  if(run.mirrorJob!==job){
+    run.mirrorJob=job;
+    void job.catch(()=>mirrorError(run));
+  }
+}
+function captureText(run,{interim,finals}){
+  if(active!==run)return;
+  if(!run.stopping&&run.recorder.state==='recording'&&(interim||finals.length)) showCaption(interim||finals.at(-1),!!interim);
+  const seconds=Math.floor(duration(run));
+  for(const text of finals){
+    if(run.textFailed||run.textPending>=32){
+      run.textFailed=true;
+      note('전사 기록을 더 저장하지 못했어요. 녹음은 계속돼요.');
+      break;
+    }
+    run.textPending++;
+    run.textQueue=run.textQueue.then(async()=>{
+      if(run.captionWriteFailed)return;
+      await writeCaption(db,run.saved.id,run.textCount,seconds,text);
+      run.textCount++;
+      scheduleMirror(run);
+    }).catch(()=>{
+      run.textFailed=run.captionWriteFailed=true;
+      note('전사 기록을 더 저장하지 못했어요. 녹음은 계속돼요.');
+    }).finally(()=>{run.textPending--;});
+  }
+}
+async function speechAvailability(install=false){
+  if(!Speech||preparing)return;
+  preparing=true;$.speech.disabled=true;
+  try{
+    let state=await Speech.available(localOptions);
+    if(install&&(state==='downloadable'||state==='downloading')){
+      note('한국어 음성 팩을 준비하고 있어요…');
+      if(await Speech.install(localOptions)) state=await Speech.available(localOptions);
+      else note('한국어 음성 팩을 설치하지 못했어요.');
+    }
+    speechStatus=state;
+    $.speech.hidden=state==='available'||state==='unavailable';
+    if(state==='available'&&install)note('한국어 전사가 준비됐어요.');
+    else if(state==='unavailable')note('이 브라우저에서는 기기 내 한국어 전사를 사용할 수 없어요.');
+  }catch{
+    speechStatus='unavailable';$.speech.hidden=true;
+    note('기기 내 전사를 사용할 수 없어요. 녹음은 할 수 있어요.');
+  }finally{preparing=false;$.speech.disabled=!!active;}
+}
+async function chooseFolder(){
+  if(active||exporting||typeof window.showDirectoryPicker!=='function')return;
+  try{
+    folder=await window.showDirectoryPicker({id:'dayreco-auto-save',mode:'readwrite'});
+    $.folder.textContent='저장 폴더 변경';
+    note('지정한 폴더에 녹음과 전사를 자동 저장해요.');
+  }catch(error){if(error?.name!=='AbortError')note('폴더를 열지 못했어요. 다른 폴더를 선택해 주세요.');}
+}
+function unlockExports(){
+  exporting=false;$.download.disabled=false;$['text-download'].disabled=false;$.record.disabled=!db;
+  $.saved.disabled=false;$.folder.disabled=false;$.speech.disabled=false;
+}
+async function exportText(){
+  if(!selected||!captionCount||active||exporting)return;
+  const session=selected,count=captionCount;
+  const filename='dayreco-'+new Date(session.started).toISOString().replace(/[:.]/g,'-')+'.txt';
+  exporting=true;ui('saving','전사 파일을 내보내고 있어요…');
+  let sink;
+  try{
+    if(typeof window.showSaveFilePicker==='function')sink=await (await window.showSaveFilePicker({suggestedName:filename})).createWritable();
+    const lines=sink?null:[];let chars=0;
+    for(let index=0;index<count;index++){
+      const row=await getCaption(db,session.id,index);
+      if(!row)throw new Error('Missing caption');
+      const line=captionLine(row);
+      if(sink)await sink.write(line);
+      else{chars+=line.length;if(chars>2*1024*1024)throw new Error('Transcript too large for an in-memory download');lines.push(line);}
+    }
+    if(sink){await sink.close();sink=null;}
+    else{
+      const url=URL.createObjectURL(new Blob(lines,{type:'text/plain;charset=utf-8'}));
+      const a=document.createElement('a');a.href=url;a.download=filename;document.body.append(a);a.click();a.remove();
+      setTimeout(()=>URL.revokeObjectURL(url),30000);
+    }
+    ui('ready',lines?'전사 다운로드를 요청했어요.':'전사 파일을 저장했어요.');
+  }catch(error){
+    try{await sink?.abort();}catch{}
+    ui('ready',error?.name==='AbortError'?'전사 저장을 취소했어요.':'전사 파일을 저장하지 못했어요.');
+  }finally{unlockExports();}
+}
+$.folder.hidden=typeof window.showDirectoryPicker!=='function';
+$.folder.addEventListener('click',()=>void chooseFolder());
+$.speech.addEventListener('click',()=>void speechAvailability(true));
+$['text-download'].addEventListener('click',()=>void exportText());
+if(Speech)void speechAvailability();
+else note('이 브라우저에서는 기기 내 전사를 사용할 수 없어요.');
 $.record.addEventListener('click',()=>active?end(active):void start());
 $.pause.addEventListener('click',()=>{
   const run=active;if(!run||run.stopping)return;
   try{
-    if(run.recorder.state==='recording'){freezeClock(run);run.recorder.pause();ui('paused','녹음을 잠시 멈췄어요.');}
-    else if(run.recorder.state==='paused'){run.recorder.resume();run.clock=performance.now();ui('recording','녹음 중입니다…');}
+    if(run.recorder.state==='recording'){freezeClock(run);run.recorder.pause();run.speech?.pause();showCaption('');ui('paused','녹음을 잠시 멈췄어요.');}
+    else if(run.recorder.state==='paused'){run.recorder.resume();run.clock=performance.now();run.speech?.resume();ui('recording','녹음 중입니다…');}
   }catch{run.failed=true;end(run);}
 });
 $.download.addEventListener('click',()=>void saveFile());
-$.saved.addEventListener('change',()=>{selected=library.find(item=>item.id===$.saved.value)||null;ui('ready','저장된 녹음을 선택했어요.');});
+$.saved.addEventListener('change',async()=>{
+  selected=library.find(item=>item.id===$.saved.value)||null;
+  const item=selected;captionCount=0;
+  ui('ready','저장된 녹음을 선택했어요.');
+  try{const n=item?await countCaptions(db,item.id):0;if(selected===item&&!active){captionCount=n;$['text-download'].hidden=!n;}}catch{}
+});
 addEventListener('beforeunload',event=>{if(active){event.preventDefault();event.returnValue='';}});
 addEventListener('pagehide',()=>{if(active){end(active);release(active);}});
 ui('starting','이 기기의 녹음 저장소를 열고 있어요…');
