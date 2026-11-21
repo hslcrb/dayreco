@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { COLS, ROWS, SWEEP_MS, waveCell } from '../site/wave.mjs';
-import { byteLabel, extension, timecode, MAX_PENDING_BYTES, MAX_BLOB_EXPORT } from '../site/format.mjs';
+import { COLS, ROWS, SWEEP_MS, waveCell } from '../src/wave.mts';
+import { byteLabel, extension, timecode, MAX_PENDING_BYTES, MAX_BLOB_EXPORT } from '../src/format.mts';
 test('wave moves left to right and changes the selected cells each pass',()=>{
   const hits=t=>Array.from({length:COLS*ROWS},(_,i)=>[Math.floor(i/ROWS),i%ROWS]).filter(([c,r])=>waveCell(c,r,t,39)>0.24);
   const middle=t=>{const h=hits(t);return h.reduce((a,[c])=>a+c,0)/h.length;};
