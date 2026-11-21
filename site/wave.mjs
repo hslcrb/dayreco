@@ -1,5 +1,5 @@
-const CHOICES = ['#721619','#81191c','#a51f20','#bb2828','#cc3734'];
-const LIGHT = ['#ff9f99','#ffc6c4','#ffe3e2','#fff7f4','#fff'];
+const CHOICES = ['#191919','#222222','#2c2c2c','#363636','#444444'];
+const LIGHT = ['#707070','#a0a0a0','#cccccc','#eeeeee','#fff'];
 export const COLS = 44;
 export const ROWS = 8;
 export const SWEEP_MS = 1900;
@@ -21,7 +21,7 @@ export function createWave(canvas) {
   const motion = matchMedia('(prefers-reduced-motion: reduce)');
   let running=false, frame=0, previous=-Infinity, start=0, width=0, height=0;
   function paint(t=-1) {
-    ctx.fillStyle='#971516';ctx.fillRect(0,0,width,height);
+    ctx.fillStyle='#080808';ctx.fillRect(0,0,width,height);
     const gap=Math.max(1, Math.floor(width/265));
     const dx=width/(COLS+2), dy=height/(ROWS+2);
     for(let c=0;c<COLS;c++)for(let r=0;r<ROWS;r++){

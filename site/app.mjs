@@ -1,4 +1,4 @@
-import { createWave } from './wave.mjs';
+import { createWave } from './wave.mjs?v=mono1';
 import { openRecordings, write, getChunk, listRecordings } from './storage.mjs';
 import { SLICE_MS, MAX_PENDING_BYTES, MAX_PENDING_CHUNKS, MAX_BLOB_EXPORT, FORMAT_OPTIONS, extension, timecode, byteLabel } from './format.mjs';
 
