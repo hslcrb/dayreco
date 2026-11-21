@@ -1,17 +1,18 @@
-import {extension,timecode} from './format.mjs';
+import type {Caption,Mirror,Recording} from './types.mts';
+import {extension,timecode} from './format.mts';
 const BATCH = 4;
-const serial = n => String(n).padStart(6,'0');
-export const checkpointName = (start,end,ext) => 'audio-'+serial(start+1)+'-'+serial(end)+'.'+ext+'.part';
-export const captionLine = row => '['+timecode(row.seconds)+'] '+row.text.replace(/\s+/g,' ')+'\n';
-export const sessionName = session => 'dayreco-'+new Date(session.started).toISOString().replace(/[:.]/g,'-')+'-'+session.id.split('-')[0];
+const serial = (n:number) => String(n).padStart(6,'0');
+export const checkpointName = (start:number,end:number,ext:string) => 'audio-'+serial(start+1)+'-'+serial(end)+'.'+ext+'.part';
+export const captionLine = (row:Caption) => '['+timecode(row.seconds)+'] '+row.text.replace(/\s+/g,' ')+'\n';
+export const sessionName = (session:Pick<Recording,'id'|'started'>) => 'dayreco-'+new Date(session.started).toISOString().replace(/[:.]/g,'-')+'-'+session.id.split('-')[0];
 
-export async function writeFile(dir,name,body) {
+export async function writeFile(dir:FileSystemDirectoryHandle,name:string,body:(sink:FileSystemWritableFileStream)=>Promise<void>):Promise<void> {
   const file = await dir.getFileHandle(name,{create:true});
   const sink = await file.createWritable();
   try { await body(sink); await sink.close(); }
   catch (error) { try {await sink.abort();} catch {} throw error; }
 }
-async function copy(sink, read, start, end) {
+async function copy(sink:FileSystemWritableFileStream,read:(index:number)=>Promise<Blob|string|null|undefined>,start:number,end:number):Promise<void> {
   for (let i=start;i<end;i++) {
     const part=await read(i);
     if (part==null) throw new Error('Missing saved block: '+i);
@@ -21,12 +22,16 @@ async function copy(sink, read, start, end) {
 
 // 디스크 복사 작업은 한 줄로 합치며 음성 Blob을 따로 쌓지 않는다.
 // Coalesce disk work; keep only counters and stream one persisted block at a time.
-export async function createMirror(root,session,source) {
+export async function createMirror(root:FileSystemDirectoryHandle,session:Pick<Recording,'id'|'started'|'mime'>,source:{
+  audio:(index:number)=>Promise<Blob|undefined>;
+  caption:(index:number)=>Promise<Caption|undefined>;
+}):Promise<Mirror> {
   const dir=await root.getDirectoryHandle(sessionName(session),{create:true});
   const recovery=await dir.getDirectoryHandle('recovery',{create:true});
   const ext=extension(session.mime);
-  let audio=0, captions=0, wantAudio=0, wantCaptions=0, job=null, flushing=false;
-  const line=async i=>{const row=await source.caption(i);return row==null?null:captionLine(row);};
+  let audio=0, captions=0, wantAudio=0, wantCaptions=0, flushing=false;
+  let job:Promise<void>|null=null;
+  const line=async (i:number)=>{const row=await source.caption(i);return row==null?null:captionLine(row);};
   async function drain(){
     while (wantAudio-audio>=BATCH || (flushing&&wantAudio>audio) || wantCaptions>captions) {
       if (wantCaptions>captions) {
@@ -41,9 +46,9 @@ export async function createMirror(root,session,source) {
     }
   }
   const pending=()=>wantAudio-audio>=BATCH||(flushing&&wantAudio>audio)||wantCaptions>captions;
-  function update(audioCount,captionCount,flush=false){
+  function update(audioCount:number,captionCount:number,flush=false):Promise<void>{
     wantAudio=Math.max(wantAudio,audioCount);wantCaptions=Math.max(wantCaptions,captionCount);flushing ||= flush;
-    job ??= drain().then(()=>{job=null;if(pending())return update(wantAudio,wantCaptions);},error=>{job=null;throw error;});
+    job ??= drain().then(()=>{job=null;return pending()?update(wantAudio,wantCaptions):undefined;},error=>{job=null;throw error;});
     return job;
   }
   return {

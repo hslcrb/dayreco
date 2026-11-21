@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-const read = name => readFileSync(new URL('../site/' + name, import.meta.url), 'utf8');
+const read = (name:string) => readFileSync(new URL(name==='wave.mts'?'../src/wave.mts':'../site/'+name, import.meta.url), 'utf8');
 test('sketch labels are not colors: style, wave, and browser chrome use achromatic colors', () => {
-  for (const name of ['styles.css', 'wave.mjs', 'index.html']) {
+  for (const name of ['styles.css', 'wave.mts', 'index.html']) {
     const colors = read(name).match(/#[0-9a-f]{6}\b|#[0-9a-f]{3}\b/gi) ?? [];
     for (const color of colors) {
       const channels = color.toLowerCase().slice(1).match(color.length === 4 ? /./g : /../g);

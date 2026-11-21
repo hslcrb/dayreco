@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { localOptions, parseSpeech, localEngine } from '../site/captions.mjs';
-import { checkpointName, createMirror } from '../site/checkpoint.mjs';
+import { localOptions, parseSpeech, localEngine } from '../src/captions.mts';
+import { checkpointName, createMirror } from '../src/checkpoint.mts';
 
 test('local speech cannot fall through to a browser cloud recognizer', () => {
   class Local { processLocally=false; static available(){} static install(){} }
