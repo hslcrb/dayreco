@@ -1,19 +1,37 @@
-const CHOICES = ['#191919','#222222','#2c2c2c','#363636','#444444'];
-const LIGHT = ['#707070','#a0a0a0','#cccccc','#eeeeee','#fff'];
+const GRAYS = Array.from({length:256}, (_, v) => '#' + v.toString(16).padStart(2, '0').repeat(3));
+const IDLE = [18, 21, 25, 29, 33];
 export const COLS = 44;
 export const ROWS = 8;
-export const SWEEP_MS = 1900;
+export const SWEEP_MS = 2500;
+const TRAVEL = COLS + 28;
 
-// 파도 속도는 일정하며 매 주기마다 빛날 셀만 다시 고릅니다.
-// The envelope moves at constant speed; only the selected cells vary each pass.
+function smoothstep(t) { return t * t * (3 - 2 * t); }
+
+// 파도 전체는 일정 속도로 움직인다. 행마다 마루 위치가 다르고,
+// 셀의 시차와 밝기는 주기가 바뀔 때만 달라져 프레임 사이에 점멸하지 않는다.
+// The crest moves at constant speed; row curvature and per-pass cell variation
+// remain stable within each sweep, so the highlights roll instead of flickering.
 export function waveCell(column, row, milliseconds, seed = 0) {
   const cycle = Math.floor(milliseconds / SWEEP_MS);
-  const front = (milliseconds % SWEEP_MS) / SWEEP_MS * (COLS + 11) - 5;
-  const distance = Math.abs(front - column);
-  let x = Math.imul(cycle + 1, 0x9e3779b1) ^ Math.imul(column + 20, 0x27d4eb2d) ^ Math.imul(row + 7, 0x85ebca6b) ^ seed;
-  x = Math.imul(x ^ (x >>> 16), 0x45d9f3b);
-  return distance <= 5 && ((x >>> 9) & 7) < 5 ? Math.max(0, Math.min(4, Math.round(4.5-distance))) : -1;
+  const front = milliseconds % SWEEP_MS / SWEEP_MS * TRAVEL - 11;
+  const y = (row - 3.5) / 3.5;
+  const bend = 3.55 * y + 1.8 * (1 - y * y);
+  const distance = front + bend - column;
+  if (distance < -6.4 || distance > 12) return 0;
+
+  let h = seed ^ Math.imul(cycle + 1, 0x9e3779b1) ^ Math.imul(column + 20, 0x27d4eb2d) ^ Math.imul(row + 7, 0x85ebca6b);
+  h = Math.imul(h ^ (h >>> 16), 0x45d9f3b);
+  h = Math.imul(h ^ (h >>> 16), 0x45d9f3b);
+  h ^= h >>> 16;
+  const shifted = distance + ((h >>> 10 & 255) / 255 - 0.5) * 1.35;
+  const energy = shifted < 0 ? Math.max(0, 1 + shifted / 5.7) : Math.max(0, 1 - shifted / 11.3);
+  const texture = (h & 255) / 255;
+  const soft = smoothstep(energy);
+  // 밝은 반사만 골라내고 그 사이에는 부드러운 잔광을 남긴다.
+  // Bright highlights are selective, with a dim wake between them.
+  return soft * (0.24 + 0.76 * texture * texture);
 }
+
 export function createWave(canvas) {
   const ctx = canvas.getContext('2d', {alpha:false});
   if (!ctx) return () => {};
@@ -21,13 +39,17 @@ export function createWave(canvas) {
   const motion = matchMedia('(prefers-reduced-motion: reduce)');
   let running=false, frame=0, previous=-Infinity, start=0, width=0, height=0;
   function paint(t=-1) {
-    ctx.fillStyle='#080808';ctx.fillRect(0,0,width,height);
-    const gap=Math.max(1, Math.floor(width/265));
-    const dx=width/(COLS+2), dy=height/(ROWS+2);
-    for(let c=0;c<COLS;c++)for(let r=0;r<ROWS;r++){
-      const v=t<0?-1:waveCell(c,r,t,seed);
-      ctx.fillStyle=v<0?CHOICES[(c*13+r*17+c*r)%CHOICES.length]:LIGHT[v];
-      ctx.fillRect(Math.floor((c+1)*dx),Math.floor((r+1)*dy),Math.max(1,Math.floor(dx-gap)),Math.max(1,Math.floor(dy-gap)));
+    ctx.fillStyle = '#080808';
+    ctx.fillRect(0, 0, width, height);
+    const pitch = Math.min(width / (COLS + 2.5), height / (ROWS + 2));
+    const tile = Math.max(1, Math.floor(pitch - Math.max(1, pitch * 0.19)));
+    const left = (width - (COLS - 1) * pitch - tile) / 2;
+    const top = (height - (ROWS - 1) * pitch - tile) / 2;
+    for (let c = 0; c < COLS; c++) for (let r = 0; r < ROWS; r++) {
+      const idle = IDLE[(c * 13 + r * 17 + c * r) % IDLE.length];
+      const glow = t < 0 ? 0 : waveCell(c, r, t, seed);
+      ctx.fillStyle = GRAYS[Math.round(idle + (255 - idle) * glow)];
+      ctx.fillRect(Math.round(left + c * pitch), Math.round(top + r * pitch), tile, tile);
     }
   }
   function size(){
@@ -38,7 +60,9 @@ export function createWave(canvas) {
   function tick(now){
     frame=0;
     if(!running||document.hidden||motion.matches)return;
-    if(now-previous>=1000/30){previous=now;paint(now-start);}
+    const elapsed = now - start;
+    const step = Math.floor(elapsed * 30 / 1000);
+    if (step !== previous) { previous = step; paint(elapsed); }
     frame=requestAnimationFrame(tick);
   }
   function sync(){
