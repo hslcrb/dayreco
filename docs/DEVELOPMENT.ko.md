@@ -27,3 +27,7 @@ Cloudflare Pages에 서버 함수 없이 `site/`만 배포한다. 요청은 정�
 
 - Node 테스트: 파도 방향, 주기별 무작위 셀, 타이머, 포맷 및 대기 상한.
 - Chromium 테스트는 실제 MediaRecorder API에 가상 마이크를 넣고 시작·일시정지·재개·종료·로컬 다운로드·새로고침 복구를 확인한다. 물리 마이크와 OS 장시간 백그라운드 녹음은 이 테스트 범위 밖이다.
+
+## 배포 설정
+
+GitHub `main` → Cloudflare Pages의 `dayreco`; 빌드 명령이나 GitHub Actions 없이 `site/`만 게시한다. PR 댓글과 프리뷰 배포는 사용하지 않는다. `dayreco.rhee.life`를 Pages에 연결하고 기존에 없던 해당 서브도메인의 CNAME만 추가했다. 다른 DNS 레코드는 변경하지 않는다.
