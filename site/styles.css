@@ -27,3 +27,11 @@ select{max-width:100%;padding:0 14px}
 footer{padding-top:clamp(44px,13vh,118px);text-align:center}
 .wordmark{font-family:DayrecoNeo,system-ui,sans-serif;font-size:clamp(2.1rem,7vw,3rem);line-height:1;margin:0;letter-spacing:-.075em;font-weight:800;color:#fff}
 .hint{font-size:.72rem;color:#aaa;line-height:1.5;margin:12px 0 0}
+
+.captions{width:min(100%,631px);min-height:3.65rem;display:grid;place-items:center;padding:7px 10px 0}
+.captions p{margin:0;color:#fff;font-size:clamp(.87rem,2vw,1.05rem);line-height:1.35;text-align:center;max-width:100%;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.captions p[data-interim]{color:#c8c8c8}
+.setup{margin:10px 0 0;display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:4px 8px;width:min(100%,631px)}
+.setup button{border-color:transparent;color:#ddd;font-size:.76rem;padding-inline:10px}
+.setup p{flex-basis:100%;min-width:0;margin:0;color:#bbb;font-size:.75rem;text-align:center;overflow-wrap:anywhere}
+.setup p:empty{display:none}
