@@ -1,4 +1,4 @@
-import { createWave } from './wave.mjs?v=mono1';
+import { createWave } from './wave.mjs?v=wave2';
 import { openRecordings, write, getChunk, listRecordings } from './storage.mjs';
 import { SLICE_MS, MAX_PENDING_BYTES, MAX_PENDING_CHUNKS, MAX_BLOB_EXPORT, FORMAT_OPTIONS, extension, timecode, byteLabel } from './format.mjs';
 
@@ -7,7 +7,7 @@ const $=Object.fromEntries(['message','timer','wave','state','amount','record','
 const animate=createWave($.wave);
 let db,active=null,selected=null,library=[],exporting=false,tick=0,objectUrl=null;
 const dateLabel=new Intl.DateTimeFormat('ko-KR',{dateStyle:'short',timeStyle:'short'});
-const phaseLabel={starting:'준비 중', idle:'대기 중', opening:'권한 요청', recording:'녹음 중', paused:'일시 정지', saving:'저장 중', ready:'저장 완료', failed:'확인 필요'};
+const phaseLabel={starting:'준비 중', idle:'대기 중', opening:'권한 요청', recording:'녹음 중', paused:'일시 정지', saving:'저장 중', ready:'녹음 완료', failed:'확인 필요'};
 function duration(run){
   return run.seconds+(run.clock===null?0:(performance.now()-run.clock)/1000);
 }
@@ -65,7 +65,7 @@ async function finalize(run){
   active=null;
   ui(run.failed?'failed':selected?'ready':'idle',run.failed
     ?'저장이 중단됐어요. 먼저 저장된 부분은 아래 목록에서 확인해 주세요.'
-    :run.saved.count?'녹음이 기기에 저장됐어요.':'저장할 소리가 없어요. 다시 녹음해 주세요.');
+    :run.saved.count?'녹음이 끝났어요.':'저장할 소리가 없어요. 다시 녹음해 주세요.');
 }
 // 느린 디스크에서는 청크를 계속 쌓지 않고, 저장된 부분을 남긴 채 종료합니다.
 // Stop on backpressure instead of accumulating a recording in RAM.

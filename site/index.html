@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="description" content="행사 세션과 회의를 브라우저에서 녹음하고, 파일로 저장하는 Dayreco. 오디오는 이 기기에만 저장합니다.">
+<meta name="description" content="행사 세션과 회의를 녹음하고 파일로 저장하는 Dayreco.">
 <meta name="theme-color" content="#000">
 <title>Dayreco</title>
-<link rel="stylesheet" href="./styles.css?v=mono1">
-<script type="module" src="./app.mjs?v=mono1"></script>
+<link rel="stylesheet" href="./styles.css?v=wave2">
+<script type="module" src="./app.mjs?v=wave2"></script>
 </head>
 <body>
 <main class="recorder">
@@ -23,12 +23,11 @@
     <button id="download" type="button" hidden>파일 저장</button>
   </div>
   <div class="files" id="files" hidden>
-    <label for="saved">기기에 남은 녹음</label><select id="saved" aria-label="녹음 선택"></select>
+    <label for="saved">이전 녹음</label><select id="saved" aria-label="녹음 선택"></select>
   </div>
   <noscript><p class="hint">녹음하려면 JavaScript를 켜 주세요.</p></noscript>
   <footer>
     <h1 class="wordmark">dayreco</h1>
-    <p class="hint">녹음은 이 브라우저에만 남아요. 중요한 녹음은 파일로 저장해 주세요.</p>
   </footer>
 </main>
 </body>
