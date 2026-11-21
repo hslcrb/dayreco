@@ -1,0 +1,27 @@
+@font-face{font-family:DayrecoNeo;src:url("./assets/dayreco-neo.woff2") format("woff2");font-weight:800;font-display:swap}
+:root{color-scheme:dark;--bg:#303030;--panel:#0cc9eb;--red:#971516;--green:#0ab35b;--text:#f9faf8;--ink:#132427;font-family:system-ui,"Malgun Gothic",sans-serif}
+*{box-sizing:border-box}
+body{background:#1e1e1e;color:var(--text);margin:0;padding:clamp(0px,1.6vw,16px);min-height:100svh}
+.recorder{max-width:1280px;min-height:calc(100svh - 32px);margin:auto;background:var(--bg);display:flex;flex-direction:column;align-items:center;padding:clamp(36px,7.4vh,76px) clamp(18px,6vw,76px) 20px}
+.message{width:min(86%,543px);min-height:89px;display:grid;align-content:center;justify-items:center;margin-bottom:27px;padding:10px 7px;background:var(--panel);color:var(--ink);text-align:center}
+.message p{margin:0 0 .22rem;font-size:clamp(.85rem,2vw,1.05rem);font-weight:700}
+time{font-size:clamp(1.5rem,5vw,2.3rem);font-variant-numeric:tabular-nums;font-weight:800;letter-spacing:.03em}
+.signal,.status,.controls,.files{width:min(100%,631px)}
+.signal{height:clamp(103px,17vw,134px);background:var(--red);overflow:hidden}
+canvas{display:block;width:100%;height:100%}
+.status{display:flex;justify-content:space-between;gap:8px;align-items:center;margin:16px 0 0;padding:3px 10px;min-height:20px;color:#071e14;background:var(--green);font-size:.72rem;font-weight:800;font-variant-numeric:tabular-nums}
+.controls{margin:18px 0 0;display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:8px}
+button,select{color:var(--text);background:#3b3b3b;border:1px solid #818181;min-height:44px;font:inherit;font-size:.88rem}
+button{cursor:pointer;padding:0 14px}
+button:disabled{opacity:.65;cursor:wait}
+button:hover:not(:disabled){background:#4d4d4d}
+button:focus-visible,select:focus-visible{outline:2px solid var(--panel);outline-offset:3px}
+.primary{font-weight:750}
+.dot{display:inline-block;width:9px;height:9px;background:#ff7774;border-radius:50%;margin-right:7px;vertical-align:.04em}
+.files{margin-top:10px;display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:8px;font-size:.75rem;color:#e0e0e0}
+select{max-width:100%;padding:0 6px}
+[hidden]{display:none!important}
+footer{padding-top:clamp(28px,8vh,74px);margin-top:auto;text-align:center}
+.wordmark{font-family:DayrecoNeo,system-ui,sans-serif;font-size:clamp(2.1rem,7vw,3rem);line-height:1;margin:0;letter-spacing:-.075em;font-weight:800;color:white}
+.hint{font-size:.72rem;color:#d9d9d9;line-height:1.5;margin:10px 0 0}
+@media(max-width:480px){body{padding:0}.recorder{min-height:100svh;padding-inline:16px}.message{width:89%}}
