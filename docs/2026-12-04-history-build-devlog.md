@@ -16,3 +16,14 @@
 ## 재개
 
 원천의 전체 내용을 동일 blob으로 로컬에 복원해 출력 SHA를 비교하고, 역사 조사 24개 커밋의 각 부모별 patch, 다른 refs/tags/releases/PR/issue를 완료한다. 새 문서 디자인은 원본의 흑백과 포커스 토큰을 재사용했으나 실제 화면 접근성 및 장시간 녹음 검증은 미완료다. 운영 배포와 병합은 하지 않았다.
+
+## 후속 실측 — 동일 blob 문서 빌드와 제한된 브라우저 시험
+
+- 원천 MD blob b50523506b5d37aece6bb20f23170dc820b46723을 로컬로 복원하여 GitHub 원본과 일치 확인. `node scripts/build-history.mjs` 및 `node scripts/build-history.mjs --check` 모두 exit 0. TSX 7f3b63555c3492ff0e6afbb8d05d97d87f7e3b32, HTML a4ba5b2fd56fe2a2dc23092fde10dfaf4933aeca로 원격 산출물과 동일. 이는 전체 MD의 실제 컴파일이며, Node 22/global TS 5.8.3 환경의 문서 한정 빌드다.
+- Fixture MD 수정 후 `--check` exit 1 (`History output drift: docs/generated/history.tsx`); 재생성 exit 0, HTML의 수정 문장 확인, 재검사 exit 0. 언어 잘못 지정 시 exit 1 (`Unsupported Markdown structure`), 기존 산출물 해시 보존. 신규 `node --experimental-strip-types --test tests/history.test.mts`: 3/3 PASS, 테스트 blob aa3636cd31ba7d3480ce7a111eb2f94494d8b323. 이 시험은 실제 실행됐다.
+- 원본 정적 앱 번들 f271c5f18016b2abad7559833400ee6bf75156d8, index 15cbbb717432543f4392ee7613423dddfb27e40d, CSS 326c1e5aa3c0e94e03660ed2835a669b9f453b1f, headers 8067ba6aee7fed3d72b117eec89776bf7eb5401b, WOFF2 b350cfd87d2620a19784a69968bbb9c9a3f3c876를 로컬에서 동일 blob으로 대조. 로컬 HTTP 서버를 띄우고 Chromium 144.0.7559.96 Playwright 합성 마이크 시험을 시도했으나 `Page.goto: net::ERR_BLOCKED_BY_ADMINISTRATOR at http://127.0.0.1:44873/` (exit 1)로 최초 페이지 이동에서 차단. 이후 계획된 실제 앱 녹음/권한/IndexedDB/다운로드/복구 시험은 NOT_RUN. Firefox/WebKit 실행 파일도 없음. 관리자 제한 우회 및 운영 배포는 하지 않음.
+- 네트워크 없는 별도 Chromium fixture에서 실제 생성 HTML과 CSS(외부 링크/글꼴 규칙 제거)를 사용하여 375px, 1280px 폭, 3개 언어 섹션/21개 본문/7개 근거, 가로 넘침 없음과 키보드 포커스 표시를 확인. 실제 HTTP/CSP/글꼴/스크린리더 시험 아님.
+- 별도 Chromium about:blank fixture: 440Hz Web Audio oscillator → 실제 MediaRecorder, pause/resume/stop 각각 paused/recording/inactive, 4 chunks, 12,766 bytes, audio/webm;codecs=opus, EBML 헤더 1a45dfa3. 합성 음원만 사용. 실제 앱의 마이크 권한/로컬 저장/파일 내보내기 E2E는 아님.
+- 고정 원본 `src/format.mts`, `src/captions.mts`, `src/checkpoint.mts`, `tests/captions.test.mts`의 Git blob 일치 확인 후 `node --experimental-strip-types --test tests/captions.test.mts` exit 0, 3/3 PASS (클라우드 인식 폴백 차단 조건, 확정/중간 문장 분리, mock 폴더 복구 배치 및 최종 조립). 실제 디스크나 한국어 음성팩 검증은 아님. 전체 `npm ci/build/check`는 미실행.
+
+제품과 중앙 PR은 Draft. 품질 전체는 PARTIAL; 역사 전수 의미·시각 검토, 전체 제품 빌드 및 실제 브라우저 기능/보호 검증은 남아 있다.
