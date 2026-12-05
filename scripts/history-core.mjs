@@ -25,10 +25,10 @@ function renderBody(data){
   const para=line=>N('p',null,...line.split(/(\[E\d{2}\])/g).map(x=>/^\[E\d{2}\]$/.test(x)?N('a',{href:'#'+x.slice(1,-1)},x):x));
   return [N('nav',{'aria-label':'Dayreco'},N('a',{href:'../'},'Dayreco'), ...Object.keys(langs).map(l=>N('a',{href:'#'+l},langs[l]))),N('h1',null,data.title),
   ...Object.entries(langs).map(([l,label])=>N('section',{id:l,lang:l},N('h2',null,label),...data.sections.map(s=>N('article',null,N('h3',null,s.id),...s[l].map(para))))),
-  N('section',{id:'evidence'},N('h2',null,'Evidence'),N('ul',null,...Object.entries(data.evidence).map(([id,url])=>N('li',{id},N('a',{href:url},id+' — '+url.split('/').at(-1))))))];
+  N('section',{id:'evidence'},N('h2',null,'Evidence'),N('ul',null,...Object.entries(data.evidence).map(([id,url])=>N('li',{id},N('a',{href:url},id+' · '+url.split('/').at(-1))))))];
 }
 
 function emit(data){return '/* Generated from docs/INTEGRATED-HISTORY.md; do not edit. */\nimport {h, renderBody} from "../../scripts/history-core.mjs";\ndeclare global { namespace JSX { interface IntrinsicElements { main: { class: string; children?: unknown } } } }\nconst data = '+JSON.stringify(data,null,2)+';\nexport default function History() { return <main class="history">{renderBody(data)}</main>; }\n';}
 
-function shell(body){return '<!doctype html>\n<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#000"><title>Dayreco — Integrated history</title><link rel="stylesheet" href="../styles.css"><link rel="stylesheet" href="./history.css"></head><body>'+body+'</body></html>\n';}
+function shell(body){return '<!doctype html>\n<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#000"><title>Dayreco · Integrated history</title><link rel="stylesheet" href="../styles.css"><link rel="stylesheet" href="./history.css"></head><body>'+body+'</body></html>\n';}
 export {parse,h,renderBody,emit,shell};

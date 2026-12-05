@@ -1,4 +1,4 @@
-# Dayreco — 통합 개발 기록 / Integrated development history / 統合開発記録
+# Dayreco · 통합 개발 기록 / Integrated development history / 統合開発記録
 
 ## S01
 ### ko

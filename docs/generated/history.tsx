@@ -2,7 +2,7 @@
 import {h, renderBody} from "../../scripts/history-core.mjs";
 declare global { namespace JSX { interface IntrinsicElements { main: { class: string; children?: unknown } } } }
 const data = {
-  "title": "Dayreco — 통합 개발 기록 / Integrated development history / 統合開発記録",
+  "title": "Dayreco · 통합 개발 기록 / Integrated development history / 統合開発記録",
   "sections": [
     {
       "id": "S01",
