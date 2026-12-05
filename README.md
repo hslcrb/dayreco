@@ -4,6 +4,8 @@
 
 - [dayreco.rhee.life](https://dayreco.rhee.life/)
 - [개발기와 설치·검증 절차](docs/DEVELOPMENT.ko.md)
+- [한영일 통합 개발 기록](docs/INTEGRATED-HISTORY.md) · `site/history/index.html` (빌드 생성)
+- [통합 개발 기록 구축 과정](docs/2026-12-04-history-build-devlog.md)
 
 ## 사용
 
