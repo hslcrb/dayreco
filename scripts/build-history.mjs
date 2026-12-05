@@ -15,7 +15,7 @@ try {
   await mkdir(join(temp,'scripts'),{recursive:true});
   await writeFile(join(temp,tsx),text);
   await writeFile(join(temp,'scripts/history-core.mjs'),await readFile(join(root,'scripts/history-core.mjs')));
-  execFileSync('tsc',['--strict','--allowJs','--jsx','react','--jsxFactory','h','--target','ES2022','--module','ESNext','--moduleResolution','Bundler','--skipLibCheck','--outDir','out',tsx],{cwd:temp,stdio:'inherit'});
+  execFileSync(process.execPath,[join(root,'node_modules/typescript/bin/tsc'),'--strict','--allowJs','--jsx','react','--jsxFactory','h','--target','ES2022','--module','ESNext','--moduleResolution','Bundler','--skipLibCheck','--outDir','out',tsx],{cwd:temp,stdio:'inherit'});
   await rename(join(temp,'out/docs/generated/history.js'),join(temp,'out/docs/generated/history.mjs'));
   const {default:History}=await import(pathToFileURL(join(temp,'out/docs/generated/history.mjs')).href);
   const page=shell(History());

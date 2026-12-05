@@ -1,4 +1,4 @@
-# 2026-12-04 — 통합 개발 기록 구축 개발기
+# 2026-12-04 · 통합 개발 기록 구축 개발기
 
 ## 원본과 결정
 
@@ -17,7 +17,7 @@
 
 원천의 전체 내용을 동일 blob으로 로컬에 복원해 출력 SHA를 비교하고, 역사 조사 24개 커밋의 각 부모별 patch, 다른 refs/tags/releases/PR/issue를 완료한다. 새 문서 디자인은 원본의 흑백과 포커스 토큰을 재사용했으나 실제 화면 접근성 및 장시간 녹음 검증은 미완료다. 운영 배포와 병합은 하지 않았다.
 
-## 후속 실측 — 동일 blob 문서 빌드와 제한된 브라우저 시험
+## 후속 실측 · 동일 blob 문서 빌드와 제한된 브라우저 시험
 
 - 원천 MD blob b50523506b5d37aece6bb20f23170dc820b46723을 로컬로 복원하여 GitHub 원본과 일치 확인. `node scripts/build-history.mjs` 및 `node scripts/build-history.mjs --check` 모두 exit 0. TSX 7f3b63555c3492ff0e6afbb8d05d97d87f7e3b32, HTML a4ba5b2fd56fe2a2dc23092fde10dfaf4933aeca로 원격 산출물과 동일. 이는 전체 MD의 실제 컴파일이며, Node 22/global TS 5.8.3 환경의 문서 한정 빌드다.
 - Fixture MD 수정 후 `--check` exit 1 (`History output drift: docs/generated/history.tsx`); 재생성 exit 0, HTML의 수정 문장 확인, 재검사 exit 0. 언어 잘못 지정 시 exit 1 (`Unsupported Markdown structure`), 기존 산출물 해시 보존. 신규 `node --experimental-strip-types --test tests/history.test.mts`: 3/3 PASS, 테스트 blob aa3636cd31ba7d3480ce7a111eb2f94494d8b323. 이 시험은 실제 실행됐다.
@@ -27,3 +27,9 @@
 - 고정 원본 `src/format.mts`, `src/captions.mts`, `src/checkpoint.mts`, `tests/captions.test.mts`의 Git blob 일치 확인 후 `node --experimental-strip-types --test tests/captions.test.mts` exit 0, 3/3 PASS (클라우드 인식 폴백 차단 조건, 확정/중간 문장 분리, mock 폴더 복구 배치 및 최종 조립). 실제 디스크나 한국어 음성팩 검증은 아님. 전체 `npm ci/build/check`는 미실행.
 
 제품과 중앙 PR은 Draft. 품질 전체는 PARTIAL; 역사 전수 의미·시각 검토, 전체 제품 빌드 및 실제 브라우저 기능/보호 검증은 남아 있다.
+
+## 2026-12-05 P13 보완
+
+- `npm ci` 후 `node scripts/build-history.mjs` 및 `node scripts/build-history.mjs --check`로 직접 실행 가능하도록 저장소 루트의 `node_modules/typescript/bin/tsc`를 `process.execPath`로 호출한다.
+- 제품 번들은 `scripts/build.mts`의 esbuild 진입점 `src/app.mts`에서 시작하며 `tsconfig.json`의 include도 `src/**/*.mts`로 한정된다. 제품 HTML은 `site/js/app.mjs`만 모듈로 로드한다. 생성 TSX는 별도의 임시 디렉터리에서 컴파일되어 정적 `site/history/index.html`로 출력되며 제품 번들에 연결되지 않는다. 소스 및 빌드 설정 정적 검토이며 실제 esbuild 재실행은 미검증이다.
+- 원천 MD를 수정한 생성기의 parse/emit/renderBody/shell로 재생성했다. 대상 6개 파일의 U+2014 잔여 0건. 로컬 TypeScript 5.9.3 컴파일 및 전체 npm check는 이 보완에서 미실행이다.
